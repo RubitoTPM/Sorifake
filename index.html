@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#121212" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SpotyRadio" />
+  <title>SpotyRadio PWA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            spotify: {
+              bg: '#121212',
+              card: '#181818',
+              elevated: '#242424',
+              hover: '#2a2a2a',
+              green: '#1DB954',
+              greenHover: '#1ed760',
+              text: '#FFFFFF',
+              subtext: '#B3B3B3',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #000000;
+      color: #FFFFFF;
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: none;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 9999px; }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.25);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      margin-top: -4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.25);
+      background: #1DB954;
+    }
+
+    /* Safe Area Helpers */
+    .pt-safe { padding-top: max(14px, env(safe-area-inset-top)); }
+    .pb-safe { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes toastIn {
+      from { transform: translate(-50%, -20px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .animate-toast { animation: toastIn 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-black text-white flex justify-center min-h-dvh">
+
+  <!-- ============================================ -->
+  <!-- APP CONTAINER (Mobile-first max-w-lg)        -->
+  <!-- ============================================ -->
+  <div id="app" class="w-full max-w-lg bg-spotify-bg min-h-dvh flex flex-col relative shadow-2xl overflow-hidden">
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[100] bg-spotify-elevated border border-white/10 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 max-w-[90vw] animate-toast">
+      <span id="toastIcon">✓</span>
+      <span id="toastMsg" class="truncate">Acción completada</span>
+    </div>
+
+    <!-- TOP HEADER -->
+    <header class="pt-safe px-6 pb-3.5 flex items-center justify-between bg-gradient-to-b from-[#1f1f1f] to-spotify-bg shrink-0 z-20">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-spotify-green flex items-center justify-center shadow-lg shadow-spotify-green/20">
+          <svg class="w-5 h-5 text-black" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm4.59 14.42a.62.62 0 0 1-.86.2c-2.35-1.44-5.31-1.76-8.8-.96a.62.62 0 0 1-.28-1.21c3.82-.87 7.1-.5 9.74 1.12a.62.62 0 0 1 .2.85zm1.22-2.72a.78.78 0 0 1-1.07.26c-2.69-1.65-6.79-2.13-9.97-1.16a.78.78 0 1 1-.45-1.49c3.63-1.1 8.15-.57 11.23 1.32a.78.78 0 0 1 .26 1.07zm.1-2.83C14.7 8.96 9.37 8.78 6.3 9.71a.93.93 0 1 1-.54-1.78c3.52-1.07 9.4-.86 13.11 1.34a.93.93 0 0 1-.96 1.6z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight leading-none">SpotyRadio</h1>
+          <p id="headerSubtitle" class="text-[11px] text-spotify-subtext mt-0.5">Tu Biblioteca</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="headerActionBtn" onclick="openHeaderAction()" class="bg-spotify-green hover:bg-spotify-greenHover active:scale-95 text-black font-bold text-xs px-3.5 py-2 rounded-full flex items-center gap-1.5 transition shadow-lg shadow-spotify-green/10">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          <span id="headerActionText">Subir</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SCROLLABLE CONTENT AREA -->
+    <main id="mainScroll" class="flex-1 overflow-y-auto px-6 pb-44 relative">
+
+      <!-- ============================================ -->
+      <!-- VIEW 1: BIBLIOTECA                           -->
+      <!-- ============================================ -->
+      <section id="view-library" class="space-y-4">
+        <!-- Search bar -->
+        <div class="relative mt-1">
+          <svg class="w-4 h-4 text-spotify-subtext absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z"/>
+          </svg>
+          <input id="searchInput" type="text" placeholder="Buscar canción o artista..." oninput="renderLibrary()" class="w-full bg-spotify-elevated text-sm text-white placeholder-spotify-subtext rounded-full pl-10 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-spotify-green transition" />
+        </div>
+
+        <!-- Library Stats & Play All -->
+        <div class="flex items-center justify-between pt-1">
+          <p id="libraryCount" class="text-xs font-medium text-spotify-subtext">0 canciones guardadas</p>
+          <button onclick="playAllLibrary()" class="text-xs font-semibold text-spotify-green hover:text-spotify-greenHover flex items-center gap-1 py-1">
+            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            Reproducir todo
+          </button>
+        </div>
+
+        <!-- Song List -->
+        <div id="songList" class="space-y-2"></div>
+
+        <!-- Empty State -->
+        <div id="libraryEmpty" class="hidden flex flex-col items-center justify-center text-center py-14 px-6 bg-spotify-card/60 rounded-2xl border border-white/5">
+          <div class="w-16 h-16 rounded-full bg-spotify-elevated flex items-center justify-center mb-4 text-spotify-subtext">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+            </svg>
+          </div>
+          <h3 class="text-base font-bold mb-1">Tu biblioteca está vacía</h3>
+          <p class="text-xs text-spotify-subtext mb-5 max-w-[240px]">Sube archivos MP3, M4A o WAV desde tu móvil. Se guardarán en tu dispositivo.</p>
+          <button onclick="openSongModal()" class="bg-spotify-green text-black font-bold text-sm px-5 py-2.5 rounded-full hover:bg-spotify-greenHover active:scale-95 transition">
+            Subir mi primera canción
+          </button>
+        </div>
+      </section>
+
+      <!-- ============================================ -->
+      <!-- VIEW 2: RADIOS                               -->
+      <!-- ============================================ -->
+      <section id="view-radios" class="hidden space-y-4">
+        <p class="text-xs text-spotify-subtext mt-1">Crea emisoras con tu música y configura cada cuántas canciones sonarán tus anuncios.</p>
+        <div id="radioList" class="space-y-3"></div>
+        <div id="radiosEmpty" class="hidden flex flex-col items-center justify-center text-center py-14 px-6 bg-spotify-card/60 rounded-2xl border border-white/5">
+          <div class="w-16 h-16 rounded-full bg-spotify-elevated flex items-center justify-center mb-4 text-spotify-subtext">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 0 1 7.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.858 15.355-5.858 21.213 0"/>
+            </svg>
+          </div>
+          <h3 class="text-base font-bold mb-1">Aún no tienes radios</h3>
+          <p class="text-xs text-spotify-subtext mb-5 max-w-[240px]">Arma tu propia estación combinando canciones y cuñas publicitarias.</p>
+          <button onclick="openRadioModal()" class="bg-spotify-green text-black font-bold text-sm px-5 py-2.5 rounded-full hover:bg-spotify-greenHover active:scale-95 transition">
+            Crear primera Radio
+          </button>
+        </div>
+      </section>
+
+      <!-- ============================================ -->
+      <!-- VIEW 3: ANUNCIOS / CUÑAS                     -->
+      <!-- ============================================ -->
+      <section id="view-ads" class="hidden space-y-4">
+        <div class="bg-spotify-card rounded-2xl p-4 border border-white/5 flex items-start gap-3 mt-1">
+          <div class="w-9 h-9 rounded-full bg-amber-400/15 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 0 1-3.417.592l-2.147-6.15M18 13a3 3 0 1 0 0-6M5.436 13.683A4.001 4.001 0 0 1 7 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 0 1-1.564-.317z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold">Cuñas y Anuncios Propios</h3>
+            <p class="text-xs text-spotify-subtext mt-0.5 leading-relaxed">Activa o desactiva cada anuncio. Las radios con anuncios activados insertarán automáticamente una cuña activa cada X canciones.</p>
+          </div>
+        </div>
+        <div id="adList" class="space-y-2.5"></div>
+        <div id="adsEmpty" class="hidden flex flex-col items-center justify-center text-center py-12 px-6 bg-spotify-card/60 rounded-2xl border border-white/5">
+          <h3 class="text-base font-bold mb-1">Sin anuncios guardados</h3>
+          <p class="text-xs text-spotify-subtext mb-5 max-w-[240px]">Sube grabaciones, intros o spots para darle vida a tus radios.</p>
+          <button onclick="openAdModal()" class="bg-amber-400 text-black font-bold text-sm px-5 py-2.5 rounded-full hover:bg-amber-300 active:scale-95 transition">
+            Subir primer anuncio
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ============================================ -->
+    <!-- MINI-REPRODUCTOR FLOTANTE                    -->
+    <!-- ============================================ -->
+    <div id="miniPlayer" class="hidden absolute left-5 right-5 bottom-[78px] bg-[#212121]/95 backdrop-blur-lg border border-white/10 rounded-xl shadow-2xl overflow-hidden z-30 transition-all active:scale-[0.99]">
+      <div class="flex items-center gap-3 px-3.5 py-2.5 cursor-pointer" onclick="openFullPlayer()">
+        <!-- Mini Artwork -->
+        <div id="miniCover" class="w-11 h-11 rounded-lg bg-spotify-elevated shrink-0 overflow-hidden flex items-center justify-center text-spotify-subtext">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+        </div>
+        <!-- Info -->
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="miniAdBadge" class="hidden bg-amber-400 text-black text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0">ANUNCIO</span>
+            <p id="miniTitle" class="text-sm font-semibold truncate">Sin reproducción</p>
+          </div>
+          <p id="miniArtist" class="text-xs text-spotify-subtext truncate">Artista</p>
+        </div>
+        <!-- Controls -->
+        <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+          <button onclick="togglePlayPause()" class="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 active:scale-90 transition" aria-label="Reproducir o pausar">
+            <svg id="miniPlayIcon" class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="miniPauseIcon" class="w-6 h-6 fill-current hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+          <button onclick="nextTrack()" class="w-9 h-9 rounded-full flex items-center justify-center text-spotify-subtext hover:text-white active:scale-90 transition" aria-label="Siguiente">
+            <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+        </div>
+      </div>
+      <!-- Thin Progress Bar -->
+      <div class="w-full h-[2.5px] bg-white/15">
+        <div id="miniProgressBar" class="h-full bg-spotify-green w-0 transition-[width] duration-150"></div>
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- BARRA DE NAVEGACIÓN INFERIOR FIJA            -->
+    <!-- ============================================ -->
+    <nav class="pb-safe shrink-0 bg-[#0d0d0d]/95 backdrop-blur-md border-t border-white/5 flex items-center justify-around px-6 pt-2.5 z-30">
+      <button onclick="switchTab('library')" data-tab="library" class="nav-btn flex flex-col items-center gap-1 py-1 px-4 text-white transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+        </svg>
+        <span class="text-[11px] font-medium">Biblioteca</span>
+      </button>
+      <button onclick="switchTab('radios')" data-tab="radios" class="nav-btn flex flex-col items-center gap-1 py-1 px-4 text-spotify-subtext transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 0 1 7.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.858 15.355-5.858 21.213 0"/>
+        </svg>
+        <span class="text-[11px] font-medium">Radios</span>
+      </button>
+      <button onclick="switchTab('ads')" data-tab="ads" class="nav-btn flex flex-col items-center gap-1 py-1 px-4 text-spotify-subtext transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 0 1-3.417.592l-2.147-6.15M18 13a3 3 0 1 0 0-6M5.436 13.683A4.001 4.001 0 0 1 7 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 0 1-1.564-.317z"/>
+        </svg>
+        <span class="text-[11px] font-medium">Anuncios</span>
+      </button>
+    </nav>
+
+    <!-- ============================================ -->
+    <!-- PANTALLA EXPANDIDA: REPRODUCIENDO AHORA      -->
+    <!-- ============================================ -->
+    <div id="fullPlayerModal" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-[#282828] via-[#151515] to-[#0a0a0a] flex flex-col pt-safe pb-safe px-7 max-w-lg mx-auto animate-slide-up">
+      <!-- Top Bar -->
+      <div class="flex items-center justify-between py-3">
+        <button onclick="closeFullPlayer()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-90 transition" aria-label="Minimizar">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <div class="text-center min-w-0 px-2">
+          <p class="text-[10px] uppercase tracking-widest text-spotify-subtext font-semibold">Reproduciendo desde</p>
+          <p id="fullSourceName" class="text-xs font-bold truncate mt-0.5">Tu Biblioteca</p>
+        </div>
+        <button onclick="toggleQueueDrawer()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-90 transition" aria-label="Cola">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+        </button>
+      </div>
+
+      <!-- Large Cover Art -->
+      <div class="flex-1 flex items-center justify-center py-4 min-h-0">
+        <div id="fullCover" class="w-full max-w-[300px] aspect-square rounded-2xl bg-spotify-elevated shadow-[0_20px_60px_rgba(0,0,0,0.75)] overflow-hidden flex items-center justify-center text-spotify-subtext transition-transform duration-300">
+          <svg class="w-24 h-24 opacity-40" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+        </div>
+      </div>
+
+      <!-- Track Info -->
+      <div class="mt-2 mb-5">
+        <div class="flex items-center gap-2 mb-1">
+          <span id="fullAdBadge" class="hidden bg-amber-400 text-black text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider">ANUNCIO</span>
+          <span id="fullRadioLiveBadge" class="hidden bg-spotify-green/20 text-spotify-green text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">EN RADIO</span>
+        </div>
+        <h2 id="fullTitle" class="text-2xl font-extrabold truncate leading-tight">Título</h2>
+        <p id="fullArtist" class="text-sm text-spotify-subtext truncate mt-1">Artista</p>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mb-6">
+        <input id="seekBar" type="range" min="0" max="100" value="0" step="0.1" oninput="seekAudio(this.value)" class="w-full" />
+        <div class="flex justify-between text-[11px] text-spotify-subtext font-medium mt-1.5 tabular-nums">
+          <span id="currentTimeLabel">0:00</span>
+          <span id="durationLabel">0:00</span>
+        </div>
+      </div>
+
+      <!-- Main Playback Controls -->
+      <div class="flex items-center justify-between mb-6">
+        <button id="shuffleBtn" onclick="toggleShuffle()" class="w-11 h-11 rounded-full flex items-center justify-center text-spotify-subtext hover:text-white active:scale-90 transition relative" aria-label="Aleatorio">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          <span id="shuffleDot" class="hidden w-1 h-1 rounded-full bg-spotify-green absolute bottom-1.5"></span>
+        </button>
+
+        <button onclick="prevTrack()" class="w-12 h-12 rounded-full flex items-center justify-center text-white hover:bg-white/10 active:scale-90 transition" aria-label="Anterior">
+          <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+
+        <button onclick="togglePlayPause()" class="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition" aria-label="Reproducir o pausar">
+          <svg id="fullPlayIcon" class="w-8 h-8 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="fullPauseIcon" class="w-8 h-8 fill-current hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+
+        <button onclick="nextTrack()" class="w-12 h-12 rounded-full flex items-center justify-center text-white hover:bg-white/10 active:scale-90 transition" aria-label="Siguiente">
+          <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+
+        <button id="repeatBtn" onclick="toggleRepeat()" class="w-11 h-11 rounded-full flex items-center justify-center text-spotify-subtext hover:text-white active:scale-90 transition relative" aria-label="Repetir">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          <span id="repeatDot" class="hidden w-1 h-1 rounded-full bg-spotify-green absolute bottom-1.5"></span>
+        </button>
+      </div>
+
+      <!-- Bottom Quick Info -->
+      <div class="flex items-center justify-center pb-2">
+        <p id="radioAdCounterInfo" class="text-[11px] text-spotify-subtext font-medium"></p>
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- DRAWER: COLA DE REPRODUCCIÓN                 -->
+    <!-- ============================================ -->
+    <div id="queueModal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-end justify-center">
+      <div class="bg-[#1c1c1c] w-full max-w-lg rounded-t-3xl max-h-[75dvh] flex flex-col border-t border-white/10 animate-slide-up pb-safe">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <h3 class="text-base font-bold">Cola de reproducción</h3>
+          <button onclick="toggleQueueDrawer()" class="text-spotify-subtext hover:text-white text-sm font-semibold px-2 py-1">Cerrar</button>
+        </div>
+        <div id="queueList" class="overflow-y-auto px-6 py-4 space-y-2"></div>
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- MODAL: SUBIR / EDITAR CANCIÓN                -->
+    <!-- ============================================ -->
+    <div id="songModal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:px-5">
+      <div class="bg-[#1c1c1c] w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90dvh] flex flex-col border border-white/10 animate-slide-up pb-safe">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <h3 id="songModalTitle" class="text-base font-bold">Subir música</h3>
+          <button onclick="closeModal('songModal')" class="text-spotify-subtext hover:text-white p-1">✕</button>
+        </div>
+        <form id="songForm" class="p-6 overflow-y-auto space-y-4">
+          <input type="hidden" id="editSongId" />
+          <div id="songFileGroup">
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Archivo de audio (MP3, M4A, WAV, OGG) *</label>
+            <input id="songAudioFile" type="file" accept="audio/*" class="w-full text-xs text-spotify-subtext file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-spotify-green file:text-black hover:file:bg-spotify-greenHover bg-spotify-elevated rounded-xl p-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Título *</label>
+            <input id="songTitleInput" type="text" required placeholder="Ej: Midnight City" class="w-full bg-spotify-elevated rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-spotify-green" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Artista</label>
+            <input id="songArtistInput" type="text" placeholder="Ej: M83" class="w-full bg-spotify-elevated rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-spotify-green" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Portada (opcional)</label>
+            <input id="songCoverFile" type="file" accept="image/*" class="w-full text-xs text-spotify-subtext file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white bg-spotify-elevated rounded-xl p-2" />
+          </div>
+          <button type="submit" id="songSubmitBtn" class="w-full bg-spotify-green hover:bg-spotify-greenHover text-black font-bold py-3 rounded-full text-sm transition active:scale-[0.98]">
+            Guardar canción
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- MODAL: CREAR / EDITAR RADIO                  -->
+    <!-- ============================================ -->
+    <div id="radioModal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:px-5">
+      <div class="bg-[#1c1c1c] w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[92dvh] flex flex-col border border-white/10 animate-slide-up pb-safe">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <h3 id="radioModalTitle" class="text-base font-bold">Crear Nueva Radio</h3>
+          <button onclick="closeModal('radioModal')" class="text-spotify-subtext hover:text-white p-1">✕</button>
+        </div>
+        <form id="radioForm" class="p-6 overflow-y-auto space-y-4">
+          <input type="hidden" id="editRadioId" />
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Nombre de la Radio *</label>
+            <input id="radioNameInput" type="text" required placeholder="Ej: Radio Verano FM" class="w-full bg-spotify-elevated rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-spotify-green" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Descripción</label>
+            <input id="radioDescInput" type="text" placeholder="Ej: Lo mejor para conducir" class="w-full bg-spotify-elevated rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-spotify-green" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Portada (opcional)</label>
+            <input id="radioCoverFile" type="file" accept="image/*" class="w-full text-xs text-spotify-subtext file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white bg-spotify-elevated rounded-xl p-2" />
+          </div>
+
+          <!-- Ad Settings -->
+          <div class="bg-spotify-card p-3.5 rounded-xl border border-white/5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-semibold">Reproducir anuncios propios</p>
+                <p class="text-[11px] text-spotify-subtext">Inserta tus cuñas activas automáticamente</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="radioAdsEnabled" type="checkbox" checked class="sr-only peer" onchange="toggleAdFreqVisibility()" />
+                <div class="w-11 h-6 bg-white/15 rounded-full peer peer-checked:bg-spotify-green transition after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+              </label>
+            </div>
+            <div id="adFreqGroup" class="flex items-center justify-between pt-2 border-t border-white/5">
+              <label class="text-xs text-spotify-subtext font-medium">Frecuencia (cada cuántas canciones)</label>
+              <input id="radioAdFreq" type="number" min="1" max="50" value="3" class="w-16 bg-spotify-elevated rounded-lg px-2 py-1.5 text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-spotify-green" />
+            </div>
+          </div>
+
+          <!-- Song Selection -->
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-2">Selecciona las canciones de esta Radio</label>
+            <div id="radioSongCheckboxes" class="max-h-44 overflow-y-auto space-y-1.5 bg-spotify-card p-2.5 rounded-xl border border-white/5"></div>
+          </div>
+
+          <button type="submit" class="w-full bg-spotify-green hover:bg-spotify-greenHover text-black font-bold py-3 rounded-full text-sm transition active:scale-[0.98]">
+            Guardar Radio
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- MODAL: AÑADIR CANCIÓN A UNA RADIO            -->
+    <!-- ============================================ -->
+    <div id="addToRadioModal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:px-5">
+      <div class="bg-[#1c1c1c] w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[75dvh] flex flex-col border border-white/10 animate-slide-up pb-safe">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <h3 class="text-base font-bold">Añadir a una Radio</h3>
+          <button onclick="closeModal('addToRadioModal')" class="text-spotify-subtext hover:text-white p-1">✕</button>
+        </div>
+        <div id="addToRadioList" class="px-6 py-4 overflow-y-auto space-y-2"></div>
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- MODAL: SUBIR ANUNCIO / CUÑA                  -->
+    <!-- ============================================ -->
+    <div id="adModal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:px-5">
+      <div class="bg-[#1c1c1c] w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90dvh] flex flex-col border border-white/10 animate-slide-up pb-safe">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <h3 class="text-base font-bold">Subir Anuncio / Cuña</h3>
+          <button onclick="closeModal('adModal')" class="text-spotify-subtext hover:text-white p-1">✕</button>
+        </div>
+        <form id="adForm" class="p-6 overflow-y-auto space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Archivo de audio del anuncio *</label>
+            <input id="adAudioFile" type="file" accept="audio/*" required class="w-full text-xs text-spotify-subtext file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-amber-400 file:text-black hover:file:bg-amber-300 bg-spotify-elevated rounded-xl p-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Nombre del anuncio *</label>
+            <input id="adTitleInput" type="text" required placeholder="Ej: Cuña Cafetería Sol" class="w-full bg-spotify-elevated rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Patrocinador / Subtítulo</label>
+            <input id="adSponsorInput" type="text" placeholder="Ej: Patrocinador Oficial" class="w-full bg-spotify-elevated rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-spotify-subtext mb-1.5">Imagen (opcional)</label>
+            <input id="adCoverFile" type="file" accept="image/*" class="w-full text-xs text-spotify-subtext file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white bg-spotify-elevated rounded-xl p-2" />
+          </div>
+          <button type="submit" id="adSubmitBtn" class="w-full bg-amber-400 hover:bg-amber-300 text-black font-bold py-3 rounded-full text-sm transition active:scale-[0.98]">
+            Guardar anuncio
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- HIDDEN AUDIO ELEMENT -->
+  <audio id="audioPlayer" playsinline preload="auto"></audio>
+
+  <script>
+    /* =====================================================================
+       1. INDEXEDDB - ALMACENAMIENTO PERSISTENTE PARA AUDIO E IMÁGENES
+       ===================================================================== */
+    const DB_NAME = 'SpotyRadioDB';
+    const DB_VERSION = 1;
+    let db = null;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains('songs')) {
+            database.createObjectStore('songs', { keyPath: 'id' });
+          }
+          if (!database.objectStoreNames.contains('radios')) {
+            database.createObjectStore('radios', { keyPath: 'id' });
+          }
+          if (!database.objectStoreNames.contains('ads')) {
+            database.createObjectStore('ads', { keyPath: 'id' });
+          }
+        };
+        request.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPut(storeName, item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).put(item);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(storeName, id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    /* =====================================================================
+       2. ESTADO GLOBAL DE LA APP
+       ===================================================================== */
+    let songs = [];
+    let radios = [];
+    let ads = [];
+    let currentTab = 'library';
+    let objectUrlCache = new Map();
+
+    // Player State
+    const audioEl = document.getElementById('audioPlayer');
+    let queue = []; // Array of { id, title, artist, coverBlob, audioBlob, isAd }
+    let currentIndex = -1;
+    let isPlaying = false;
+    let isShuffle = false;
+    let isRepeat = false;
+    let currentSource = { type: 'library', name: 'Tu Biblioteca', radioId: null };
+    let selectedSongIdForRadio = null;
+
+    /* =====================================================================
+       3. UTILIDADES
+       ===================================================================== */
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function formatTime(sec) {
+      if (!sec || isNaN(sec)) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function getCoverUrl(blob, key) {
+      if (!blob) return null;
+      if (objectUrlCache.has(key)) return objectUrlCache.get(key);
+      const url = URL.createObjectURL(blob);
+      objectUrlCache.set(key, url);
+      return url;
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon = '✓') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function getAudioDuration(file) {
+      return new Promise((resolve) => {
+        const temp = document.createElement('audio');
+        const url = URL.createObjectURL(file);
+        temp.preload = 'metadata';
+        temp.onloadedmetadata = () => {
+          const d = isFinite(temp.duration) ? temp.duration : 0;
+          URL.revokeObjectURL(url);
+          resolve(d);
+        };
+        temp.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(0);
+        };
+        temp.src = url;
+      });
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    /* =====================================================================
+       4. NAVEGACIÓN POR PESTAÑAS
+       ===================================================================== */
+    function switchTab(tab) {
+      currentTab = tab;
+      ['library', 'radios', 'ads'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-spotify-subtext', !active);
+      });
+
+      const subtitle = document.getElementById('headerSubtitle');
+      const actionText = document.getElementById('headerActionText');
+      if (tab === 'library') {
+        subtitle.textContent = 'Tu Biblioteca';
+        actionText.textContent = 'Subir';
+      } else if (tab === 'radios') {
+        subtitle.textContent = 'Tus Radios';
+        actionText.textContent = 'Crear Radio';
+      } else {
+        subtitle.textContent = 'Tus Anuncios';
+        actionText.textContent = 'Subir';
+      }
+      document.getElementById('mainScroll').scrollTop = 0;
+    }
+
+    function openHeaderAction() {
+      if (currentTab === 'library') openSongModal();
+      else if (currentTab === 'radios') openRadioModal();
+      else openAdModal();
+    }
+
+    /* =====================================================================
+       5. GESTIÓN DE CANCIONES (BIBLIOTECA)
+       ===================================================================== */
+    function renderLibrary() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filtered = songs.filter(s =>
+        s.title.toLowerCase().includes(q) || (s.artist || '').toLowerCase().includes(q)
+      ).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      document.getElementById('libraryCount').textContent =
+        `${songs.length} ${songs.length === 1 ? 'canción guardada' : 'canciones guardadas'}`;
+
+      const list = document.getElementById('songList');
+      const empty = document.getElementById('libraryEmpty');
+
+      if (songs.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<p class="text-center text-xs text-spotify-subtext py-10">No se encontraron canciones con "${escapeHtml(q)}"</p>`;
+        return;
+      }
+
+      const currentTrack = queue[currentIndex];
+      list.innerHTML = filtered.map(song => {
+        const coverUrl = getCoverUrl(song.coverBlob, `song-${song.id}`);
+        const isCurrent = currentTrack && !currentTrack.isAd && currentTrack.id === song.id;
+        return `
+          <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-spotify-card hover:bg-spotify-hover transition border border-white/5">
+            <div onclick="playSingleSong('${song.id}')" class="w-12 h-12 rounded-lg bg-spotify-elevated shrink-0 overflow-hidden flex items-center justify-center cursor-pointer relative">
+              ${coverUrl
+                ? `<img src="${coverUrl}" class="w-full h-full object-cover" alt="" />`
+                : `<svg class="w-5 h-5 text-spotify-subtext" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>`
+              }
+              ${isCurrent ? `<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="w-2.5 h-2.5 rounded-full bg-spotify-green animate-pulse"></span></div>` : ''}
+            </div>
+            <div onclick="playSingleSong('${song.id}')" class="flex-1 min-w-0 cursor-pointer">
+              <p class="text-sm font-semibold truncate ${isCurrent ? 'text-spotify-green' : 'text-white'}">${escapeHtml(song.title)}</p>
+              <p class="text-xs text-spotify-subtext truncate">${escapeHtml(song.artist || 'Artista desconocido')} • ${formatTime(song.duration)}</p>
+            </div>
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button onclick="openAddToRadio('${song.id}')" class="p-2 text-spotify-subtext hover:text-spotify-green active:scale-90 transition" title="Añadir a una Radio">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+              </button>
+              <button onclick="openSongModal('${song.id}')" class="p-2 text-spotify-subtext hover:text-white active:scale-90 transition" title="Editar">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931z"/></svg>
+              </button>
+              <button onclick="deleteSong('${song.id}')" class="p-2 text-spotify-subtext hover:text-red-400 active:scale-90 transition" title="Eliminar">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openSongModal(editId = null) {
+      document.getElementById('songForm').reset();
+      document.getElementById('editSongId').value = editId || '';
+      const fileGroup = document.getElementById('songFileGroup');
+      const audioInput = document.getElementById('songAudioFile');
+
+      if (editId) {
+        const song = songs.find(s => s.id === editId);
+        if (!song) return;
+        document.getElementById('songModalTitle').textContent = 'Editar canción';
+        document.getElementById('songTitleInput').value = song.title;
+        document.getElementById('songArtistInput').value = song.artist || '';
+        fileGroup.classList.add('hidden');
+        audioInput.required = false;
+      } else {
+        document.getElementById('songModalTitle').textContent = 'Subir música';
+        fileGroup.classList.remove('hidden');
+        audioInput.required = true;
+      }
+      openModal('songModal');
+    }
+
+    // Auto-fill title when picking an audio file
+    document.getElementById('songAudioFile').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      const titleInput = document.getElementById('songTitleInput');
+      if (file && !titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+      }
+    });
+
+    document.getElementById('songForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('songSubmitBtn');
+      const editId = document.getElementById('editSongId').value;
+      const title = document.getElementById('songTitleInput').value.trim();
+      const artist = document.getElementById('songArtistInput').value.trim() || 'Artista desconocido';
+      const coverFile = document.getElementById('songCoverFile').files[0];
+
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      try {
+        if (editId) {
+          const song = songs.find(s => s.id === editId);
+          song.title = title;
+          song.artist = artist;
+          if (coverFile) {
+            song.coverBlob = coverFile;
+            objectUrlCache.delete(`song-${song.id}`);
+          }
+          await dbPut('songs', song);
+          showToast('Canción actualizada');
+        } else {
+          const audioFile = document.getElementById('songAudioFile').files[0];
+          if (!audioFile) throw new Error('Selecciona un archivo de audio');
+          const duration = await getAudioDuration(audioFile);
+          const newSong = {
+            id: uid(),
+            title,
+            artist,
+            duration,
+            audioBlob: audioFile,
+            coverBlob: coverFile || null,
+            createdAt: Date.now()
+          };
+          await dbPut('songs', newSong);
+          songs.push(newSong);
+          showToast('Canción guardada en tu móvil');
+        }
+        closeModal('songModal');
+        renderLibrary();
+        renderRadios();
+      } catch (err) {
+        showToast(err.message || 'Error al guardar', '!');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar canción';
+      }
+    });
+
+    async function deleteSong(id) {
+      await dbDelete('songs', id);
+      songs = songs.filter(s => s.id !== id);
+      objectUrlCache.delete(`song-${id}`);
+      // Remove from radios referencing it
+      for (const r of radios) {
+        if (r.songIds.includes(id)) {
+          r.songIds = r.songIds.filter(sid => sid !== id);
+          await dbPut('radios', r);
+        }
+      }
+      renderLibrary();
+      renderRadios();
+      showToast('Canción eliminada');
+    }
+
+    /* =====================================================================
+       6. GESTIÓN DE RADIOS
+       ===================================================================== */
+    function renderRadios() {
+      const list = document.getElementById('radioList');
+      const empty = document.getElementById('radiosEmpty');
+
+      if (radios.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      list.innerHTML = radios.map(radio => {
+        const coverUrl = getCoverUrl(radio.coverBlob, `radio-${radio.id}`);
+        const validCount = radio.songIds.filter(id => songs.some(s => s.id === id)).length;
+        const adBadge = radio.adsEnabled
+          ? `<span class="text-[10px] bg-amber-400/15 text-amber-400 font-semibold px-2 py-0.5 rounded-full">Anuncio cada ${radio.adFrequency}</span>`
+          : `<span class="text-[10px] bg-white/10 text-spotify-subtext font-medium px-2 py-0.5 rounded-full">Sin anuncios</span>`;
+
+        return `
+          <div class="bg-spotify-card hover:bg-spotify-hover transition rounded-2xl p-4 border border-white/5 flex items-center gap-3.5">
+            <div class="w-16 h-16 rounded-xl bg-gradient-to-br from-spotify-green/40 to-emerald-900 shrink-0 overflow-hidden flex items-center justify-center shadow-md">
+              ${coverUrl
+                ? `<img src="${coverUrl}" class="w-full h-full object-cover" alt="" />`
+                : `<svg class="w-8 h-8 text-spotify-green" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 0 1 7.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0"/></svg>`
+              }
+            </div>
+            <div class="flex-1 min-w-0">
+              <h3 class="text-sm font-bold truncate">${escapeHtml(radio.name)}</h3>
+              <p class="text-xs text-spotify-subtext truncate mb-1.5">${escapeHtml(radio.description || `${validCount} canciones`)}</p>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] bg-white/10 text-white/80 font-medium px-2 py-0.5 rounded-full">${validCount} canciones</span>
+                ${adBadge}
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1.5 shrink-0">
+              <button onclick="playRadio('${radio.id}')" class="w-10 h-10 rounded-full bg-spotify-green hover:bg-spotify-greenHover text-black flex items-center justify-center shadow-lg active:scale-90 transition" title="Reproducir Radio">
+                <svg class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              </button>
+              <div class="flex items-center gap-1">
+                <button onclick="openRadioModal('${radio.id}')" class="p-1.5 text-spotify-subtext hover:text-white" title="Editar Radio">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931z"/></svg>
+                </button>
+                <button onclick="deleteRadio('${radio.id}')" class="p-1.5 text-spotify-subtext hover:text-red-400" title="Eliminar Radio">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAdFreqVisibility() {
+      const enabled = document.getElementById('radioAdsEnabled').checked;
+      document.getElementById('adFreqGroup').classList.toggle('opacity-40', !enabled);
+      document.getElementById('radioAdFreq').disabled = !enabled;
+    }
+
+    function openRadioModal(editId = null) {
+      document.getElementById('radioForm').reset();
+      document.getElementById('editRadioId').value = editId || '';
+      let selectedIds = [];
+
+      if (editId) {
+        const radio = radios.find(r => r.id === editId);
+        if (!radio) return;
+        document.getElementById('radioModalTitle').textContent = 'Editar Radio';
+        document.getElementById('radioNameInput').value = radio.name;
+        document.getElementById('radioDescInput').value = radio.description || '';
+        document.getElementById('radioAdsEnabled').checked = !!radio.adsEnabled;
+        document.getElementById('radioAdFreq').value = radio.adFrequency || 3;
+        selectedIds = radio.songIds || [];
+      } else {
+        document.getElementById('radioModalTitle').textContent = 'Crear Nueva Radio';
+        document.getElementById('radioAdsEnabled').checked = true;
+        document.getElementById('radioAdFreq').value = 3;
+      }
+      toggleAdFreqVisibility();
+
+      const container = document.getElementById('radioSongCheckboxes');
+      if (songs.length === 0) {
+        container.innerHTML = `<p class="text-xs text-spotify-subtext text-center py-3">Primero sube canciones en la pestaña Biblioteca.</p>`;
+      } else {
+        container.innerHTML = songs.map(s => `
+          <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white/5 cursor-pointer">
+            <input type="checkbox" name="radioSong" value="${s.id}" ${selectedIds.includes(s.id) ? 'checked' : ''} class="w-4 h-4 accent-spotify-green rounded" />
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold truncate">${escapeHtml(s.title)}</p>
+              <p class="text-[10px] text-spotify-subtext truncate">${escapeHtml(s.artist || 'Artista desconocido')}</p>
+            </div>
+          </label>
+        `).join('');
+      }
+      openModal('radioModal');
+    }
+
+    document.getElementById('radioForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editRadioId').value;
+      const name = document.getElementById('radioNameInput').value.trim();
+      const description = document.getElementById('radioDescInput').value.trim();
+      const adsEnabled = document.getElementById('radioAdsEnabled').checked;
+      const adFrequency = Math.max(1, parseInt(document.getElementById('radioAdFreq').value, 10) || 3);
+      const coverFile = document.getElementById('radioCoverFile').files[0];
+      const songIds = [...document.querySelectorAll('input[name="radioSong"]:checked')].map(el => el.value);
+
+      if (editId) {
+        const radio = radios.find(r => r.id === editId);
+        radio.name = name;
+        radio.description = description;
+        radio.adsEnabled = adsEnabled;
+        radio.adFrequency = adFrequency;
+        radio.songIds = songIds;
+        if (coverFile) {
+          radio.coverBlob = coverFile;
+          objectUrlCache.delete(`radio-${radio.id}`);
+        }
+        await dbPut('radios', radio);
+        showToast('Radio actualizada');
+      } else {
+        const newRadio = {
+          id: uid(),
+          name,
+          description,
+          adsEnabled,
+          adFrequency,
+          songIds,
+          coverBlob: coverFile || null,
+          createdAt: Date.now()
+        };
+        await dbPut('radios', newRadio);
+        radios.push(newRadio);
+        showToast('Radio creada');
+      }
+      closeModal('radioModal');
+      renderRadios();
+    });
+
+    async function deleteRadio(id) {
+      await dbDelete('radios', id);
+      radios = radios.filter(r => r.id !== id);
+      objectUrlCache.delete(`radio-${id}`);
+      renderRadios();
+      showToast('Radio eliminada');
+    }
+
+    function openAddToRadio(songId) {
+      selectedSongIdForRadio = songId;
+      const list = document.getElementById('addToRadioList');
+      if (radios.length === 0) {
+        list.innerHTML = `<p class="text-xs text-spotify-subtext text-center py-6">Aún no has creado ninguna Radio. Ve a la pestaña Radios para crear una.</p>`;
+      } else {
+        list.innerHTML = radios.map(r => {
+          const added = r.songIds.includes(songId);
+          return `
+            <button onclick="toggleSongInRadio('${r.id}')" class="w-full flex items-center justify-between p-3 rounded-xl bg-spotify-card hover:bg-spotify-hover border border-white/5 transition">
+              <div class="text-left min-w-0">
+                <p class="text-sm font-semibold truncate">${escapeHtml(r.name)}</p>
+                <p class="text-[11px] text-spotify-subtext">${r.songIds.length} canciones</p>
+              </div>
+              <span class="text-xs font-bold px-3 py-1 rounded-full ${added ? 'bg-spotify-green text-black' : 'bg-white/10 text-white'}">
+                ${added ? 'Añadida ✓' : 'Añadir'}
+              </span>
+            </button>
+          `;
+        }).join('');
+      }
+      openModal('addToRadioModal');
+    }
+
+    async function toggleSongInRadio(radioId) {
+      const radio = radios.find(r => r.id === radioId);
+      if (!radio || !selectedSongIdForRadio) return;
+      if (radio.songIds.includes(selectedSongIdForRadio)) {
+        radio.songIds = radio.songIds.filter(id => id !== selectedSongIdForRadio);
+        showToast(`Quitada de ${radio.name}`);
+      } else {
+        radio.songIds.push(selectedSongIdForRadio);
+        showToast(`Añadida a ${radio.name}`);
+      }
+      await dbPut('radios', radio);
+      renderRadios();
+      openAddToRadio(selectedSongIdForRadio);
+    }
+
+    /* =====================================================================
+       7. GESTIÓN DE ANUNCIOS / CUÑAS
+       ===================================================================== */
+    function renderAds() {
+      const list = document.getElementById('adList');
+      const empty = document.getElementById('adsEmpty');
+
+      if (ads.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      list.innerHTML = ads.map(ad => {
+        const coverUrl = getCoverUrl(ad.coverBlob, `ad-${ad.id}`);
+        return `
+          <div class="bg-spotify-card rounded-xl px-4 py-3 border border-white/5 flex items-center gap-3 ${ad.active ? '' : 'opacity-55'}">
+            <div onclick="previewAd('${ad.id}')" class="w-12 h-12 rounded-lg bg-amber-400/20 text-amber-400 shrink-0 overflow-hidden flex items-center justify-center cursor-pointer">
+              ${coverUrl
+                ? `<img src="${coverUrl}" class="w-full h-full object-cover" alt="" />`
+                : `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 0 1-3.417.592l-2.147-6.15M18 13a3 3 0 1 0 0-6"/></svg>`
+              }
+            </div>
+            <div onclick="previewAd('${ad.id}')" class="flex-1 min-w-0 cursor-pointer">
+              <div class="flex items-center gap-1.5">
+                <span class="bg-amber-400 text-black text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase">CUÑA</span>
+                <p class="text-sm font-semibold truncate">${escapeHtml(ad.title)}</p>
+              </div>
+              <p class="text-xs text-spotify-subtext truncate mt-0.5">${escapeHtml(ad.sponsor || 'Anuncio propio')} • ${formatTime(ad.duration)}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <label class="relative inline-flex items-center cursor-pointer" title="Activar/Desactivar">
+                <input type="checkbox" ${ad.active ? 'checked' : ''} onchange="toggleAdActive('${ad.id}', this.checked)" class="sr-only peer" />
+                <div class="w-10 h-5 bg-white/15 rounded-full peer peer-checked:bg-amber-400 transition after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+              </label>
+              <button onclick="deleteAd('${ad.id}')" class="p-1.5 text-spotify-subtext hover:text-red-400 transition" title="Eliminar">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0 1 16.138 21H7.862a2 2 0 0 1-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openAdModal() {
+      document.getElementById('adForm').reset();
+      openModal('adModal');
+    }
+
+    document.getElementById('adForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('adSubmitBtn');
+      const audioFile = document.getElementById('adAudioFile').files[0];
+      const title = document.getElementById('adTitleInput').value.trim();
+      const sponsor = document.getElementById('adSponsorInput').value.trim() || 'Anuncio propio';
+      const coverFile = document.getElementById('adCoverFile').files[0];
+
+      if (!audioFile) return;
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      try {
+        const duration = await getAudioDuration(audioFile);
+        const newAd = {
+          id: uid(),
+          title,
+          sponsor,
+          duration,
+          active: true,
+          audioBlob: audioFile,
+          coverBlob: coverFile || null,
+          createdAt: Date.now()
+        };
+        await dbPut('ads', newAd);
+        ads.push(newAd);
+        closeModal('adModal');
+        renderAds();
+        showToast('Anuncio guardado');
+      } catch (err) {
+        showToast('Error al guardar anuncio', '!');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar anuncio';
+      }
+    });
+
+    async function toggleAdActive(id, checked) {
+      const ad = ads.find(a => a.id === id);
+      if (!ad) return;
+      ad.active = checked;
+      await dbPut('ads', ad);
+      renderAds();
+      showToast(checked ? 'Anuncio activado' : 'Anuncio desactivado');
+    }
+
+    async function deleteAd(id) {
+      await dbDelete('ads', id);
+      ads = ads.filter(a => a.id !== id);
+      objectUrlCache.delete(`ad-${id}`);
+      renderAds();
+      showToast('Anuncio eliminado');
+    }
+
+    function previewAd(id) {
+      const ad = ads.find(a => a.id === id);
+      if (!ad) return;
+      currentSource = { type: 'ad-preview', name: 'Vista previa de anuncio', radioId: null };
+      queue = [{
+        id: ad.id,
+        title: ad.title,
+        artist: ad.sponsor || 'Anuncio propio',
+        audioBlob: ad.audioBlob,
+        coverBlob: ad.coverBlob,
+        isAd: true
+      }];
+      currentIndex = 0;
+      loadAndPlayCurrent();
+    }
+
+    /* =====================================================================
+       8. MOTOR DE REPRODUCCIÓN (BIBLIOTECA + RADIOS CON ANUNCIOS)
+       ===================================================================== */
+    function playSingleSong(songId) {
+      const ordered = [...songs].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const idx = ordered.findIndex(s => s.id === songId);
+      if (idx === -1) return;
+      currentSource = { type: 'library', name: 'Tu Biblioteca', radioId: null };
+      queue = ordered.map(s => ({
+        id: s.id,
+        title: s.title,
+        artist: s.artist || 'Artista desconocido',
+        audioBlob: s.audioBlob,
+        coverBlob: s.coverBlob,
+        isAd: false
+      }));
+      currentIndex = idx;
+      loadAndPlayCurrent();
+    }
+
+    function playAllLibrary() {
+      if (songs.length === 0) {
+        showToast('Sube alguna canción primero', '!');
+        return;
+      }
+      playSingleSong([...songs].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0].id);
+    }
+
+    function playRadio(radioId) {
+      const radio = radios.find(r => r.id === radioId);
+      if (!radio) return;
+      const radioSongs = radio.songIds.map(id => songs.find(s => s.id === id)).filter(Boolean);
+      if (radioSongs.length === 0) {
+        showToast('Esta radio no tiene canciones', '!');
+        return;
+      }
+
+      // Shuffle a copy for radio feel if shuffle is enabled
+      let ordered = [...radioSongs];
+      if (isShuffle) {
+        for (let i = ordered.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+        }
+      }
+
+      const activeAds = radio.adsEnabled ? ads.filter(a => a.active) : [];
+      const builtQueue = [];
+      let adPointer = 0;
+
+      ordered.forEach((s, index) => {
+        builtQueue.push({
+          id: s.id,
+          title: s.title,
+          artist: s.artist || 'Artista desconocido',
+          audioBlob: s.audioBlob,
+          coverBlob: s.coverBlob,
+          isAd: false
+        });
+        // Insert an ad every N songs
+        if (activeAds.length > 0 && (index + 1) % radio.adFrequency === 0 && index < ordered.length - 1) {
+          const ad = activeAds[adPointer % activeAds.length];
+          adPointer++;
+          builtQueue.push({
+            id: ad.id,
+            title: ad.title,
+            artist: ad.sponsor || 'Anuncio propio',
+            audioBlob: ad.audioBlob,
+            coverBlob: ad.coverBlob,
+            isAd: true
+          });
+        }
+      });
+
+      currentSource = { type: 'radio', name: radio.name, radioId: radio.id, adFrequency: radio.adFrequency, adsEnabled: radio.adsEnabled && activeAds.length > 0 };
+      queue = builtQueue;
+      currentIndex = 0;
+      loadAndPlayCurrent();
+      showToast(`Sintonizando ${radio.name}`, '♪');
+    }
+
+    let currentAudioUrl = null;
+    function loadAndPlayCurrent() {
+      const track = queue[currentIndex];
+      if (!track) return;
+
+      if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = URL.createObjectURL(track.audioBlob);
+      audioEl.src = currentAudioUrl;
+      audioEl.play().then(() => {
+        isPlaying = true;
+        updatePlayerUI();
+        updateMediaSession(track);
+      }).catch(() => {
+        isPlaying = false;
+        updatePlayerUI();
+      });
+
+      document.getElementById('miniPlayer').classList.remove('hidden');
+      updatePlayerUI();
+      renderLibrary();
+      renderQueue();
+    }
+
+    function togglePlayPause() {
+      if (!audioEl.src) return;
+      if (audioEl.paused) {
+        audioEl.play();
+        isPlaying = true;
+      } else {
+        audioEl.pause();
+        isPlaying = false;
+      }
+      updatePlayerUI();
+    }
+
+    function nextTrack() {
+      if (queue.length === 0) return;
+      if (currentIndex < queue.length - 1) {
+        currentIndex++;
+        loadAndPlayCurrent();
+      } else if (isRepeat || currentSource.type === 'radio') {
+        currentIndex = 0;
+        loadAndPlayCurrent();
+      } else {
+        isPlaying = false;
+        updatePlayerUI();
+      }
+    }
+
+    function prevTrack() {
+      if (queue.length === 0) return;
+      if (audioEl.currentTime > 3) {
+        audioEl.currentTime = 0;
+        return;
+      }
+      if (currentIndex > 0) {
+        currentIndex--;
+        loadAndPlayCurrent();
+      } else {
+        audioEl.currentTime = 0;
+      }
+    }
+
+    function toggleShuffle() {
+      isShuffle = !isShuffle;
+      document.getElementById('shuffleBtn').classList.toggle('text-spotify-green', isShuffle);
+      document.getElementById('shuffleBtn').classList.toggle('text-spotify-subtext', !isShuffle);
+      document.getElementById('shuffleDot').classList.toggle('hidden', !isShuffle);
+      showToast(isShuffle ? 'Aleatorio activado' : 'Aleatorio desactivado');
+    }
+
+    function toggleRepeat() {
+      isRepeat = !isRepeat;
+      document.getElementById('repeatBtn').classList.toggle('text-spotify-green', isRepeat);
+      document.getElementById('repeatBtn').classList.toggle('text-spotify-subtext', !isRepeat);
+      document.getElementById('repeatDot').classList.toggle('hidden', !isRepeat);
+      showToast(isRepeat ? 'Repetición activada' : 'Repetición desactivada');
+    }
+
+    function seekAudio(val) {
+      if (!audioEl.duration || isNaN(audioEl.duration)) return;
+      audioEl.currentTime = (val / 100) * audioEl.duration;
+    }
+
+    function updatePlayerUI() {
+      const track = queue[currentIndex];
+      if (!track) return;
+
+      const coverUrl = getCoverUrl(track.coverBlob, `${track.isAd ? 'ad' : 'song'}-${track.id}`);
+      const defaultIcon = track.isAd
+        ? `<svg class="w-16 h-16 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 0 1-3.417.592l-2.147-6.15M18 13a3 3 0 1 0 0-6"/></svg>`
+        : `<svg class="w-16 h-16 opacity-40" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>`;
+
+      // Mini Player
+      document.getElementById('miniTitle').textContent = track.title;
+      document.getElementById('miniArtist').textContent = track.artist;
+      document.getElementById('miniAdBadge').classList.toggle('hidden', !track.isAd);
+      document.getElementById('miniCover').innerHTML = coverUrl
+        ? `<img src="${coverUrl}" class="w-full h-full object-cover" alt="" />`
+        : `<svg class="w-5 h-5 ${track.isAd ? 'text-amber-400' : 'text-spotify-subtext'}" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>`;
+
+      document.getElementById('miniPlayIcon').classList.toggle('hidden', isPlaying);
+      document.getElementById('miniPauseIcon').classList.toggle('hidden', !isPlaying);
+
+      // Full Player
+      document.getElementById('fullSourceName').textContent = currentSource.name;
+      document.getElementById('fullTitle').textContent = track.title;
+      document.getElementById('fullArtist').textContent = track.artist;
+      document.getElementById('fullAdBadge').classList.toggle('hidden', !track.isAd);
+      document.getElementById('fullRadioLiveBadge').classList.toggle('hidden', currentSource.type !== 'radio');
+      document.getElementById('fullCover').innerHTML = coverUrl
+        ? `<img src="${coverUrl}" class="w-full h-full object-cover" alt="" />`
+        : defaultIcon;
+
+      document.getElementById('fullPlayIcon').classList.toggle('hidden', isPlaying);
+      document.getElementById('fullPauseIcon').classList.toggle('hidden', !isPlaying);
+
+      const adInfo = document.getElementById('radioAdCounterInfo');
+      if (currentSource.type === 'radio' && currentSource.adsEnabled) {
+        adInfo.textContent = `Radio con anuncios propios cada ${currentSource.adFrequency} canciones`;
+      } else {
+        adInfo.textContent = '';
+      }
+    }
+
+    function openFullPlayer() {
+      document.getElementById('fullPlayerModal').classList.remove('hidden');
+    }
+
+    function closeFullPlayer() {
+      document.getElementById('fullPlayerModal').classList.add('hidden');
+    }
+
+    function toggleQueueDrawer() {
+      const m = document.getElementById('queueModal');
+      m.classList.toggle('hidden');
+      if (!m.classList.contains('hidden')) renderQueue();
+    }
+
+    function renderQueue() {
+      const list = document.getElementById('queueList');
+      if (queue.length === 0) {
+        list.innerHTML = `<p class="text-xs text-spotify-subtext text-center py-6">La cola está vacía</p>`;
+        return;
+      }
+      list.innerHTML = queue.map((t, i) => `
+        <button onclick="currentIndex=${i};loadAndPlayCurrent();" class="w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition ${i === currentIndex ? 'bg-white/10' : 'hover:bg-white/5'}">
+          <span class="text-xs font-bold w-5 text-center ${i === currentIndex ? 'text-spotify-green' : 'text-spotify-subtext'}">${i + 1}</span>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5">
+              ${t.isAd ? `<span class="bg-amber-400 text-black text-[9px] font-extrabold px-1.5 py-0.5 rounded">CUÑA</span>` : ''}
+              <p class="text-sm font-semibold truncate ${i === currentIndex ? 'text-spotify-green' : 'text-white'}">${escapeHtml(t.title)}</p>
+            </div>
+            <p class="text-[11px] text-spotify-subtext truncate">${escapeHtml(t.artist)}</p>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    // Audio Events
+    audioEl.addEventListener('timeupdate', () => {
+      if (!audioEl.duration || isNaN(audioEl.duration)) return;
+      const pct = (audioEl.currentTime / audioEl.duration) * 100;
+      document.getElementById('seekBar').value = pct;
+      document.getElementById('miniProgressBar').style.width = `${pct}%`;
+      document.getElementById('currentTimeLabel').textContent = formatTime(audioEl.currentTime);
+      document.getElementById('durationLabel').textContent = formatTime(audioEl.duration);
+    });
+
+    audioEl.addEventListener('ended', () => {
+      nextTrack();
+    });
+
+    audioEl.addEventListener('play', () => {
+      isPlaying = true;
+      updatePlayerUI();
+    });
+
+    audioEl.addEventListener('pause', () => {
+      isPlaying = false;
+      updatePlayerUI();
+    });
+
+    /* =====================================================================
+       9. MEDIA SESSION API (CONTROLES EN PANTALLA DE BLOQUEO)
+       ===================================================================== */
+    function updateMediaSession(track) {
+      if (!('mediaSession' in navigator)) return;
+      const coverUrl = getCoverUrl(track.coverBlob, `${track.isAd ? 'ad' : 'song'}-${track.id}`);
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.isAd ? `[ANUNCIO] ${track.title}` : track.title,
+        artist: track.artist,
+        album: currentSource.name,
+        artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512', type: 'image/png' }] : []
+      });
+      navigator.mediaSession.setActionHandler('play', () => togglePlayPause());
+      navigator.mediaSession.setActionHandler('pause', () => togglePlayPause());
+      navigator.mediaSession.setActionHandler('previoustrack', () => prevTrack());
+      navigator.mediaSession.setActionHandler('nexttrack', () => nextTrack());
+    }
+
+    /* =====================================================================
+       10. INICIALIZACIÓN
+       ===================================================================== */
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await initDB();
+        songs = await dbGetAll('songs');
+        radios = await dbGetAll('radios');
+        ads = await dbGetAll('ads');
+        renderLibrary();
+        renderRadios();
+        renderAds();
+      } catch (err) {
+        console.error(err);
+        showToast('Error al inicializar almacenamiento', '!');
+      }
+    });
+  </script>
+</body>
+</html>
