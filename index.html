@@ -36,6 +36,10 @@
   </script>
   <style>
     * { -webkit-tap-highlight-color: transparent; }
+    html, body {
+      overflow-x: hidden;
+      width: 100%;
+    }
     body {
       background-color: #000000;
       color: #FFFFFF;
@@ -78,6 +82,7 @@
     /* Safe Area Helpers */
     .pt-safe { padding-top: max(14px, env(safe-area-inset-top)); }
     .pb-safe { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    .mini-bottom-safe { bottom: calc(74px + env(safe-area-inset-bottom)); }
 
     @keyframes slideUp {
       from { transform: translateY(100%); opacity: 0.4; }
@@ -97,7 +102,7 @@
   <!-- ============================================ -->
   <!-- APP CONTAINER (Mobile-first max-w-lg)        -->
   <!-- ============================================ -->
-  <div id="app" class="w-full max-w-lg bg-spotify-bg min-h-dvh flex flex-col relative shadow-2xl overflow-hidden">
+  <div id="app" class="w-full max-w-lg bg-spotify-bg h-[100dvh] flex flex-col relative shadow-2xl overflow-hidden overflow-x-hidden">
 
     <!-- TOAST NOTIFICATION -->
     <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[100] bg-spotify-elevated border border-white/10 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 max-w-[90vw] animate-toast">
@@ -218,7 +223,7 @@
     <!-- ============================================ -->
     <!-- MINI-REPRODUCTOR FLOTANTE                    -->
     <!-- ============================================ -->
-    <div id="miniPlayer" class="hidden absolute left-5 right-5 bottom-[78px] bg-[#212121]/95 backdrop-blur-lg border border-white/10 rounded-xl shadow-2xl overflow-hidden z-30 transition-all active:scale-[0.99]">
+    <div id="miniPlayer" class="hidden absolute left-5 right-5 mini-bottom-safe bg-[#212121]/95 backdrop-blur-lg border border-white/10 rounded-xl shadow-2xl overflow-hidden z-30 transition-all active:scale-[0.99]">
       <div class="flex items-center gap-3 px-3.5 py-2.5 cursor-pointer" onclick="openFullPlayer()">
         <!-- Mini Artwork -->
         <div id="miniCover" class="w-11 h-11 rounded-lg bg-spotify-elevated shrink-0 overflow-hidden flex items-center justify-center text-spotify-subtext">
@@ -1164,13 +1169,24 @@
 
     function playAllLibrary() {
       if (songs.length === 0) {
-        showToast('Sube alguna canción primero', '!');
+        showToast('Tu biblioteca está vacía', '!');
         return;
       }
-      playSingleSong([...songs].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0].id);
+      const ordered = [...songs].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      currentSource = { type: 'library', name: 'Tu Biblioteca', radioId: null };
+      queue = ordered.map(s => ({
+        id: s.id,
+        title: s.title,
+        artist: s.artist || 'Artista desconocido',
+        audioBlob: s.audioBlob,
+        coverBlob: s.coverBlob,
+        isAd: false
+      }));
+      currentIndex = 0;
+      loadAndPlayCurrent();
     }
 
-    function playRadio(radioId) {
+    function playRadio(radioId, avoidFirstSongId = null) {
       const radio = radios.find(r => r.id === radioId);
       if (!radio) return;
       const radioSongs = radio.songIds.map(id => songs.find(s => s.id === id)).filter(Boolean);
@@ -1179,13 +1195,17 @@
         return;
       }
 
-      // Shuffle a copy for radio feel if shuffle is enabled
+      // Algoritmo Fisher-Yates para orden aleatorio real en las Radios
       let ordered = [...radioSongs];
-      if (isShuffle) {
-        for (let i = ordered.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
-        }
+      for (let i = ordered.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+      }
+
+      // Evitar que la primera canción sea la misma que acaba de sonar
+      if (avoidFirstSongId && ordered.length > 1 && ordered[0].id === avoidFirstSongId) {
+        const swapIdx = 1 + Math.floor(Math.random() * (ordered.length - 1));
+        [ordered[0], ordered[swapIdx]] = [ordered[swapIdx], ordered[0]];
       }
 
       const activeAds = radio.adsEnabled ? ads.filter(a => a.active) : [];
@@ -1220,7 +1240,9 @@
       queue = builtQueue;
       currentIndex = 0;
       loadAndPlayCurrent();
-      showToast(`Sintonizando ${radio.name}`, '♪');
+      if (!avoidFirstSongId) {
+        showToast(`Sintonizando ${radio.name} (aleatorio)`, '♪');
+      }
     }
 
     let currentAudioUrl = null;
@@ -1263,7 +1285,11 @@
       if (currentIndex < queue.length - 1) {
         currentIndex++;
         loadAndPlayCurrent();
-      } else if (isRepeat || currentSource.type === 'radio') {
+      } else if (currentSource.type === 'radio' && currentSource.radioId) {
+        // Generar un nuevo orden aleatorio al terminar la cola de la radio
+        const lastSong = [...queue].reverse().find(t => !t.isAd);
+        playRadio(currentSource.radioId, lastSong ? lastSong.id : null);
+      } else if (isRepeat) {
         currentIndex = 0;
         loadAndPlayCurrent();
       } else {
