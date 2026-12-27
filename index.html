@@ -626,17 +626,30 @@
         const temp = document.createElement('audio');
         const url = URL.createObjectURL(file);
         temp.preload = 'metadata';
-        temp.onloadedmetadata = () => {
-          const d = isFinite(temp.duration) ? temp.duration : 0;
+        temp.setAttribute('playsinline', '');
+        const finish = (d) => {
           URL.revokeObjectURL(url);
-          resolve(d);
+          resolve(isFinite(d) && d > 0 ? d : 0);
+        };
+        const timer = setTimeout(() => finish(0), 2500);
+        temp.onloadedmetadata = () => {
+          clearTimeout(timer);
+          finish(temp.duration);
         };
         temp.onerror = () => {
-          URL.revokeObjectURL(url);
-          resolve(0);
+          clearTimeout(timer);
+          finish(0);
         };
         temp.src = url;
+        temp.load();
       });
+    }
+
+    async function fileToSafeBlob(file, fallbackMime) {
+      if (!file) return null;
+      const buffer = await file.arrayBuffer();
+      const mime = file.type || fallbackMime;
+      return new Blob([buffer], { type: mime });
     }
 
     function openModal(id) {
@@ -790,7 +803,7 @@
           song.title = title;
           song.artist = artist;
           if (coverFile) {
-            song.coverBlob = coverFile;
+            song.coverBlob = await fileToSafeBlob(coverFile, 'image/jpeg');
             objectUrlCache.delete(`song-${song.id}`);
           }
           await dbPut('songs', song);
@@ -798,14 +811,17 @@
         } else {
           const audioFile = document.getElementById('songAudioFile').files[0];
           if (!audioFile) throw new Error('Selecciona un archivo de audio');
-          const duration = await getAudioDuration(audioFile);
+          const safeAudioBlob = await fileToSafeBlob(audioFile, 'audio/mpeg');
+          const safeCoverBlob = coverFile ? await fileToSafeBlob(coverFile, 'image/jpeg') : null;
+          const duration = await getAudioDuration(safeAudioBlob);
           const newSong = {
             id: uid(),
             title,
             artist,
             duration,
-            audioBlob: audioFile,
-            coverBlob: coverFile || null,
+            audioBlob: safeAudioBlob,
+            audioType: safeAudioBlob.type,
+            coverBlob: safeCoverBlob,
             createdAt: Date.now()
           };
           await dbPut('songs', newSong);
@@ -1090,15 +1106,18 @@
       btn.textContent = 'Guardando...';
 
       try {
-        const duration = await getAudioDuration(audioFile);
+        const safeAudioBlob = await fileToSafeBlob(audioFile, 'audio/mpeg');
+        const safeCoverBlob = coverFile ? await fileToSafeBlob(coverFile, 'image/jpeg') : null;
+        const duration = await getAudioDuration(safeAudioBlob);
         const newAd = {
           id: uid(),
           title,
           sponsor,
           duration,
           active: true,
-          audioBlob: audioFile,
-          coverBlob: coverFile || null,
+          audioBlob: safeAudioBlob,
+          audioType: safeAudioBlob.type,
+          coverBlob: safeCoverBlob,
           createdAt: Date.now()
         };
         await dbPut('ads', newAd);
@@ -1251,8 +1270,12 @@
       if (!track) return;
 
       if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
-      currentAudioUrl = URL.createObjectURL(track.audioBlob);
+      const blob = track.audioBlob instanceof Blob
+        ? (track.audioBlob.type ? track.audioBlob : new Blob([track.audioBlob], { type: 'audio/mpeg' }))
+        : new Blob([track.audioBlob], { type: 'audio/mpeg' });
+      currentAudioUrl = URL.createObjectURL(blob);
       audioEl.src = currentAudioUrl;
+      audioEl.load();
       audioEl.play().then(() => {
         isPlaying = true;
         updatePlayerUI();
